@@ -1,0 +1,72 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Board;
+use App\Models\Card;
+use App\Models\Column;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class BoardTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_user_can_create_list_show_rename_and_delete_boards()
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $first = $this->postJson('/api/boards', ['name' => 'First'])->assertStatus(201);
+        $second = $this->postJson('/api/boards', ['name' => 'Second'])->assertStatus(201);
+
+        $this->getJson('/api/boards')
+            ->assertStatus(200)
+            ->assertJsonCount(2)
+            ->assertJsonPath('0.id', $second->json('id'))
+            ->assertJsonPath('1.id', $first->json('id'));
+
+        $this->patchJson('/api/boards/'.$first->json('id'), ['name' => 'Renamed'])
+            ->assertStatus(200)
+            ->assertJsonPath('name', 'Renamed');
+
+        $board = Board::find($first->json('id'));
+        $colB = Column::factory()->create(['board_id' => $board->id, 'name' => 'Done', 'position' => 1]);
+        $colA = Column::factory()->create(['board_id' => $board->id, 'name' => 'Todo', 'position' => 0]);
+        $card2 = Card::factory()->create(['column_id' => $colA->id, 'title' => 'Second card', 'position' => 1]);
+        $card1 = Card::factory()->create(['column_id' => $colA->id, 'title' => 'First card', 'position' => 0]);
+
+        $this->getJson("/api/boards/{$board->id}")
+            ->assertStatus(200)
+            ->assertJsonPath('name', 'Renamed')
+            ->assertJsonPath('columns.0.id', $colA->id)
+            ->assertJsonPath('columns.1.id', $colB->id)
+            ->assertJsonPath('columns.0.cards.0.id', $card1->id)
+            ->assertJsonPath('columns.0.cards.1.id', $card2->id);
+
+        $this->deleteJson("/api/boards/{$board->id}")->assertStatus(204);
+
+        $this->assertDatabaseMissing('boards', ['id' => $board->id]);
+        $this->assertDatabaseMissing('columns', ['id' => $colA->id]);
+        $this->assertDatabaseMissing('cards', ['id' => $card1->id]);
+    }
+
+    public function test_board_validation_and_non_numeric_ids()
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $this->postJson('/api/boards', ['name' => '   '])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['name']);
+
+        $this->postJson('/api/boards', ['name' => str_repeat('a', 101)])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['name']);
+
+        $this->getJson('/api/boards/abc')->assertStatus(404);
+        $this->getJson('/api/boards/99999')->assertStatus(404);
+    }
+}
