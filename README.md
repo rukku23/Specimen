@@ -1,177 +1,526 @@
 # Specimen — Kanban Bug Tracker
 
-A Trello- and Jira-style Kanban bug tracker built with **Laravel 9** (Sanctum bearer-token API + SQLite) and **Vue 3** (Pinia, Vue Router, Vite, Apache ECharts).
-
----
+Specimen is a Trello- and Jira-style bug tracker built with Laravel 9 and Vue 3. It includes user authentication, Kanban boards, issue management, saved filters, dashboards, reports, and AI-assisted issue analysis.
 
 ## 1. Setup
 
 ### Prerequisites
 
-- **PHP** `^8.0.2` with `pdo_sqlite`, `openssl`, `mbstring`, `fileinfo`, `tokenizer`, `xml`, `ctype`, `json` (verified on PHP `8.0.30`)
-- **Composer** 2.x
-- **Node.js** 18+ / 20+ and **npm**
-- **Git**
+Install the following before starting:
 
-### Fresh-Clone Installation
+- PHP 8.0.2 or later, compatible with Laravel 9
+- Composer
+- Node.js and npm
+- Git
 
-Run the following commands in PowerShell:
+Enable these PHP extensions:
+
+- pdo_sqlite
+- openssl
+- mbstring
+- fileinfo
+- tokenizer
+- xml
+- ctype
+- json
+
+The project was verified using PHP 8.0.30.
+
+Check your installations:
+
+```bash
+php -v
+composer --version
+node -v
+npm -v
+git --version
+```
+
+### 1.1. Clone the Repository
+
+On Windows, open PowerShell and run:
 
 ```powershell
-# 1. Clone and enter the project
-git clone https://github.com/rukku23/specimen.git
+cd $HOME
+git clone -b specimen-enhancements https://github.com/rukku23/specimen.git
 cd specimen
+```
 
-# 2. Install PHP and JS dependencies
+If you already have the project, open a terminal in the project folder and continue with the next step.
+
+### 1.2. Install Backend Dependencies
+
+```bash
 composer install
-npm ci
+```
 
-# 3. Configure environment and app key
+### 1.3. Install Frontend Dependencies
+
+```bash
+npm ci
+```
+
+### 1.4. Configure the Environment
+
+On Windows PowerShell:
+
+```powershell
 Copy-Item .env.example .env
 php artisan key:generate
+```
 
-# 4. Create the SQLite database and run migrations
+On macOS or Linux:
+
+```bash
+cp .env.example .env
+php artisan key:generate
+```
+
+Open `.env` and check the database settings:
+
+```env
+APP_NAME=Specimen
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://127.0.0.1:8000
+
+DB_CONNECTION=sqlite
+```
+
+If `DB_DATABASE` is set, make sure it points to the correct SQLite file on your machine. You can also remove or comment out the setting to use Laravel's default database path.
+
+### 1.5. Create the SQLite Database
+
+On Windows PowerShell:
+
+```powershell
 New-Item -ItemType File -Path database\database.sqlite
-php artisan migrate
+```
 
-# 5. Build the frontend
+On macOS or Linux:
+
+```bash
+touch database/database.sqlite
+```
+
+Run the database migrations:
+
+```bash
+php artisan migrate
+```
+
+### 1.6. Build the Frontend
+
+```bash
 npm run build
 ```
 
-If PHP is not on your PATH and you use XAMPP, replace `php` in the Artisan commands with `& "C:\xampp\php\php.exe"`.
+### 1.7. Start the Application
 
-On macOS/Linux, use `cp .env.example .env` and `touch database/database.sqlite` for the environment and database files.
-
-### Running the App
-
-**Option 1: Run the built app**
-
-After completing the installation steps:
-
-```powershell
+```bash
 php artisan serve
 ```
 
-Open the local URL shown in the terminal. Register an account to start using the app.
+Open the following address in your browser:
 
-**Option 2: Run in development mode**
+```text
+http://127.0.0.1:8000
+```
 
-Open two terminals in the project folder.
+Register a new account to start using the application.
 
-Terminal 1:
+### 1.8. Run the Project Again
 
-```powershell
+After the initial setup, you do not need to reinstall dependencies or recreate the database.
+
+Open the project folder and run:
+
+```bash
 php artisan serve
 ```
 
-Terminal 2:
+If you change the Vue frontend, rebuild it with:
 
-```powershell
+```bash
+npm run build
+```
+
+### 1.9. Development Mode
+
+To work on the frontend with hot reload, use two terminals.
+
+**Terminal 1 — Laravel backend**
+
+```bash
+php artisan serve
+```
+
+**Terminal 2 — Vue frontend**
+
+```bash
 npm run dev
 ```
 
-### Tests
+Keep both terminals running while developing.
 
-Build the frontend assets first on a fresh clone (so `public/build/manifest.json` exists for `ExampleTest`), then run the suite:
+### 1.10. Optional: Email Reminders
 
-```powershell
-npm run build
-php artisan test
+Specimen sends email reminders to assigned users when an issue is due within 24 hours or is overdue. This feature requires an SMTP configuration.
+
+#### Configure Email
+
+Add the following settings to `.env`. For Gmail, use an app password instead of your regular account password.
+
+```env
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=your-email@gmail.com
+MAIL_PASSWORD=your-app-password
+MAIL_ENCRYPTION=tls
+MAIL_FROM_ADDRESS=your-email@gmail.com
+MAIL_FROM_NAME="${APP_NAME}"
 ```
 
-Tests run against an isolated in-memory SQLite database (`phpunit.xml`).
+Clear the configuration cache:
 
-### Email Reminders & Queue Worker (Optional)
-
-Configure SMTP credentials in `.env` (placeholders are in `.env.example`, with `QUEUE_CONNECTION=database`), then run the worker and scheduler in separate terminals:
-
-```powershell
-php artisan queue:work --tries=3
+```bash
+php artisan config:clear
 ```
 
-```powershell
+#### Run Reminders Automatically
+
+Keep both processes running in separate terminals during local development.
+
+**Terminal 1 — Scheduler**
+
+```bash
 php artisan schedule:work
 ```
 
-To trigger reminders immediately:
+**Terminal 2 — Queue worker**
 
-```powershell
+```bash
+php artisan queue:work
+```
+
+The scheduler checks for reminders every hour. To run a check immediately, use:
+
+```bash
 php artisan specimen:send-reminders
 ```
 
----
+The system skips resolved issues, unassigned issues, and issues assigned to users who have disabled reminders. It also records sent reminders to prevent duplicate emails.
+
+### 1.11. Run Tests
+
+```bash
+php artisan test
+```
 
 ## 2. Features
 
-### Core Features (Brief Requirements)
+### 2.1. User Authentication
 
-- **Authentication:** Register, log in (case-insensitive email, rate-limited at 10/min), and log out (revokes current Sanctum bearer token).
-- **Boards:** Create, list, view, rename, and delete user-owned boards.
-- **Columns:** Add, rename, reorder (0-based), and delete columns with cascade card deletion.
-- **Cards:** Create (title + optional description), edit, delete, move between columns, and reorder within columns with persistent 0-based positions.
-- **Isolation:** Cross-user and missing resources both return `404` JSON; unauthenticated requests return `401`.
-- **Vue UI:** Side-by-side columns and cards, drag-and-drop plus a keyboard-accessible Move dialog, inline validation, and error banners/toasts.
+- User registration and login
+- Token-based authentication using Laravel Sanctum
+- Protected API routes
+- Logout and session management
 
-### Optional Extras Implemented
+### 2.2. Kanban Boards
 
-- **Issue Keys, Types, Priorities & Detail Drawer:** Auto-generated per-board keys (`SP-1`, etc.), types (`Bug`, `Task`, `Feature`, `Story`, `Epic`, `Subtask`), priorities, due/start dates, parent links, and an editable side drawer (`WorkItemDetailDrawer.vue`).
-- **Status-Based Board View & Tab Icons:** Status view (`To Do`, `In Progress`, `In Review`, `Done`) backed by `columns.status_key` with an **Unassigned** section for cards in custom columns, plus a toggle to the **Columns** view.
-- **Activity History, Summary, Work Table, Timeline, Reports & Forms:** Transactional `activity_logs`, `is_done`/`resolved_at` completion tracking, ECharts reports with CSV export (formula-injection escaped), intake forms, and saved filters.
-- **Local AI Helpers & Reminders:** Owner-scoped TF-IDF + cosine similarity duplicate detection (`POST /api/ai/duplicates`), rule-based triage (`POST /api/ai/triage`), board-aware `Ask AI` (`POST /api/ai/ask`), and queued due-soon/overdue email reminders (`specimen:send-reminders`).
+- Create and manage boards
+- Organize issues into columns
+- Create, edit, and move issue cards
+- View board summaries
+- Track work by status
 
----
+Default board columns:
 
-## 3. API Reference
+- To Do
+- In Progress
+- Done
 
-All routes are prefixed with `/api` and return JSON (`JsonResource::withoutWrapping()`). Every route except `/api/register` and `/api/login` requires `Authorization: Bearer <token>`.
+Issue statuses:
 
-| Method | Route | Request Body | Success | Errors |
-|---|---|---|---|---|
-| `POST` | `/api/register` | `name`, `email`, `password` (min 8) | `201` `{ token, user }` | `422` |
-| `POST` | `/api/login` | `email`, `password` | `200` `{ token, user }` | `401`, `422` |
-| `POST` | `/api/logout` | — | `204` | `401` |
-| `GET` | `/api/boards` | — | `200` `[ board, ... ]` | `401` |
-| `POST` | `/api/boards` | `name`, `with_default_columns?` (bool, default `true`) | `201` `board` | `401`, `422` |
-| `GET` | `/api/boards/{id}` | — | `200` `board` + ordered `columns` & `cards` | `401`, `404` |
-| `PATCH` | `/api/boards/{id}` | `name` | `200` `board` | `401`, `404`, `422` |
-| `DELETE` | `/api/boards/{id}` | — | `204` | `401`, `404` |
-| `POST` | `/api/boards/{id}/columns` | `name`, `is_done?` | `201` `column` | `401`, `404`, `422` |
-| `PATCH` | `/api/columns/{id}` | `name?`, `position?` (0-based), `is_done?` | `200` `column` | `401`, `404`, `422` |
-| `DELETE` | `/api/columns/{id}` | — | `204` | `401`, `404` |
-| `POST` | `/api/columns/{id}/cards` | `title`, `description?`, optional metadata | `201` `card` | `401`, `404`, `422` |
-| `PATCH` | `/api/cards/{id}` | `title?`, `description?`, optional metadata | `200` `card` | `401`, `404`, `422` |
-| `DELETE` | `/api/cards/{id}` | — | `204` | `401`, `404` |
-| `POST` | `/api/cards/{id}/move` | `column_id`, `position` (0-based) | `200` `card` | `401`, `404`, `422` |
+- To Do
+- In Progress
+- In Review
+- Done
 
-**Note on brief differences:** `POST /api/boards` creates `To Do`, `In Progress`, `In Review`, and `Done` by default unless `with_default_columns: false` is passed. Extra endpoints (`POST /api/cards/{id}/status`, `/api/overview`, `/api/search`, `/api/notifications`, `/api/boards/{id}/reports`, `/api/ai/*`, `/api/saved-filters`) are additive and do not alter the required contract.
+### 2.3. Issue Management
 
----
+- Create and update issues
+- Assign issues to users
+- Set priorities and due dates
+- Update issue status
+- Track issue progress
+- Move cards between columns
 
-## 4. Design Decisions
+### 2.4. Search and Saved Filters
 
-- **Data model & ordering:** Ownership lives on `boards.user_id`; columns and cards inherit ownership via foreign keys with `cascadeOnDelete`. Positions are dense 0-based integers (`0..n-1`) without a unique index on `(column_id, position)` so renumbering inside `DB::transaction(..., 3)` with `lockForUpdate()` never collides mid-update (`App\Services\ColumnOrdering`, `App\Services\CardOrdering`).
-- **Deleting a nonempty column:** Deleting a column cascades to delete its cards and renumbers the remaining columns in the same transaction. The UI prompts for confirmation showing how many cards will be removed.
-- **Validation:** Form Requests trim `name` and `title` and lowercase `email` in `prepareForValidation()`. Blank/whitespace strings, oversized fields, out-of-range positions, and cross-board card moves return `422`.
-- **Ownership & 404 uniformity:** Policies (`BoardPolicy`, `ColumnPolicy`, `CardPolicy`) return `Response::denyAsNotFound()` via `can` middleware before Form Request validation runs. `App\Exceptions\Handler` normalizes all `api/*` `404` responses to `{"message":"Not found."}`.
-- **Backend & frontend structure:** Thin API controllers (`app/Http/Controllers/Api`), Form Requests, Eloquent Resources, Policies, and ordering services. The Vue 3 frontend uses Pinia (`auth`, `board`, `boards`, `toast`), Vue Router 4, and `resources/js/api/client.js`.
-- **Status lanes & custom columns:** `columns.status_key` (`todo`, `in_progress`, `in_review`, `done`, unique per board) decouples status from column names. The Board page defaults to the 4-lane **Status** view (cards in custom columns appear in a collapsible **Unassigned** section) and provides a **Columns** toggle for full custom-column CRUD. `POST /api/cards/{id}/status` finds or creates the target status column and delegates to `CardOrdering::move()` so `completed_at`, `resolved_at`, and `activity_logs` stay consistent.
+- Search for issues
+- Filter issues by relevant attributes
+- Save frequently used filters
+- Reuse saved filters from the filters page
 
----
+### 2.5. Dashboards and Reports
 
-## 5. AI Use & Real Correction
+- Dashboard for tracking board activity
+- Configurable dashboard widgets
+- Visual reports using Apache ECharts
+- Issue distribution and progress tracking
+- CSV export
 
-AI assistance was used to scaffold and iterate on the Laravel API, Vue components, ECharts reports, and test suites. Every generated file was reviewed against the API contract and verified with PHPUnit and Vite builds.
+### 2.6. AI-Assisted Issue Analysis
 
-**Real bug caught and fixed in `WorkItemDetailDrawer.vue`:**
+- Ask questions about issue data using the Ask AI feature
+- Suggest issue triage details
+- Detect potentially duplicate issues using TF-IDF and cosine similarity
 
-When changing a card's status in the details drawer and clicking **Save changes**, `saveChanges()` initially called `await store.updateCard(...)` before `await store.setCardStatus(...)`. Because `updateCard()` silently reloaded the board and updated `props.card`, the `watch(() => props.card, ...)` handler fired immediately and ran `syncFromCard(c)`, resetting `selectedStatusKey.value` back to the card's old column status before `setCardStatus()` could run.
+### 2.7. Forms and Timeline
 
-Fixed by capturing `targetStatusKey` and `statusChanged` before `updateCard()`, guarding the watcher with `if (!saving.value || c?.id !== oldC?.id)`, and calling `syncFromCard(props.card)` after both requests finish.
+- Forms for collecting issue information
+- Timeline view for tracking work and deadlines
 
----
+### 2.8. Notifications and Reminders
 
-## 6. Next Steps
+- In-app notifications
+- Email reminders for upcoming due dates
+- Overdue issue reminders
+- Duplicate reminder prevention
 
-- Run an interactive browser E2E suite (Playwright/Cypress) covering registration, drag-and-drop, status changes, and mobile viewports.
-- Replace free-text `assignee_name` with a per-board member directory so deadline reminders never miss a recipient due to a typo.
-- Add optimistic concurrency checks (`updated_at`) for simultaneous edits across tabs.
+### 2.9. Integrations
+
+The Apps page provides a place for external integrations such as GitHub and GitLab.
+
+These integrations are shown as disconnected until configured.
+
+## 3. Technology Stack
+
+| Component | Technology |
+|---|---|
+| Backend | Laravel 9 |
+| Language | PHP |
+| Frontend | Vue 3 |
+| State Management | Pinia |
+| Routing | Vue Router |
+| Build Tool | Vite |
+| Database | SQLite |
+| Authentication | Laravel Sanctum |
+| Charts | Apache ECharts |
+| AI Analysis | TF-IDF and cosine similarity for duplicate detection |
+| Email | Laravel Mail and Queues |
+
+## 4. Application Structure
+
+```text
+specimen/
+├── app/                    # Backend application code
+├── bootstrap/              # Laravel bootstrap files
+├── config/                 # Application configuration
+├── database/               # Migrations and SQLite database
+├── public/                 # Public entry point and built assets
+├── resources/              # Vue components, pages, and frontend assets
+├── routes/                 # Web, API, and console routes
+├── storage/                # Logs, cache, and application storage
+├── tests/                  # Automated tests
+├── .env.example            # Environment configuration template
+├── artisan                 # Laravel command-line interface
+├── composer.json           # PHP dependencies
+├── composer.lock           # Locked PHP dependencies
+├── package.json            # Frontend dependencies and scripts
+├── package-lock.json       # Locked frontend dependencies
+└── README.md               # Project documentation
+```
+
+## 5. Application Pages
+
+| Page | Purpose |
+|---|---|
+| `/login` | Sign in to an existing account |
+| `/register` | Create a new account |
+| `/` | Main dashboard |
+| `/filters` | Manage saved filters |
+| `/dashboards` | View and configure dashboards |
+| `/apps` | View external integrations |
+| `/settings` | Manage application and user settings |
+
+Board-level views include Summary, Work, Board, Development, Forms, Timeline, and Reports.
+
+## 6. API Overview
+
+The Laravel backend exposes a REST API used by the Vue frontend.
+
+The API supports:
+
+- User registration and authentication
+- Board and column management
+- Issue creation and updates
+- Issue assignment and status changes
+- Search and saved filters
+- Dashboard and report data
+- AI-assisted issue analysis
+- Notifications and reminders
+
+To view the registered API routes:
+
+```bash
+php artisan route:list --path=api
+```
+
+Protected endpoints require a valid Sanctum bearer token.
+
+```http
+Authorization: Bearer <token>
+Accept: application/json
+```
+
+## 7. Design Decisions
+
+### Laravel and Vue
+
+Laravel handles authentication, database operations, validation, and business logic. Vue provides an interactive interface for boards, issue management, dashboards, and reports.
+
+### SQLite
+
+SQLite keeps local setup simple. Reviewers can run the application without installing or configuring a separate database server.
+
+### Pinia
+
+Pinia manages shared frontend state, including authentication and application data.
+
+### Duplicate Detection
+
+The application uses TF-IDF to represent issue text and cosine similarity to identify potentially similar issues.
+
+### Reminder Scheduling
+
+Laravel's scheduler checks for upcoming and overdue issues. Queued email delivery keeps reminder processing separate from normal user requests.
+
+## 8. Troubleshooting
+
+### PHP or Composer Is Not Recognized
+
+Check that PHP and Composer are installed and available in your system PATH.
+
+If you use XAMPP on Windows, PHP may be located at:
+
+```text
+C:\xampp\php\php.exe
+```
+
+You can run Artisan commands directly with:
+
+```powershell
+C:\xampp\php\php.exe artisan serve
+```
+
+### SQLite Driver Error
+
+Enable the following extensions in your active `php.ini` file:
+
+```ini
+extension=pdo_sqlite
+extension=sqlite3
+```
+
+Restart your terminal and check the loaded extensions:
+
+```bash
+php -m
+```
+
+### Database File Not Found
+
+Make sure `database/database.sqlite` exists and that the database path in `.env` is correct.
+
+Then run:
+
+```bash
+php artisan config:clear
+php artisan migrate
+```
+
+### Application Key Missing
+
+```bash
+php artisan key:generate
+```
+
+### Frontend Changes Are Not Visible
+
+Rebuild the frontend:
+
+```bash
+npm run build
+```
+
+Alternatively, use `npm run dev` during development.
+
+### Port 8000 Is Already in Use
+
+Start Laravel on another port:
+
+```bash
+php artisan serve --port=8001
+```
+
+Open:
+
+```text
+http://127.0.0.1:8001
+```
+
+### Email Reminders Are Not Sending
+
+Check the SMTP settings in `.env` and make sure both the scheduler and queue worker are running.
+
+After changing mail settings:
+
+```bash
+php artisan config:clear
+```
+
+## 9. Security and Configuration
+
+- Do not commit `.env` or real credentials to the repository.
+- Keep API keys and SMTP passwords in environment variables.
+- Use `APP_DEBUG=false` in production.
+- Review dependency security advisories before deployment.
+- Keep authentication and authorization checks enabled for protected routes.
+
+To review frontend dependency advisories:
+
+```bash
+npm audit
+```
+
+To review PHP dependency advisories:
+
+```bash
+composer audit
+```
+
+Review suggested dependency updates before applying them, especially updates that introduce breaking changes.
+
+## 10. AI Tool Usage
+
+AI-assisted development was used to support implementation, debugging, UI refinement, and documentation.
+
+The application also includes AI-assisted issue analysis and duplicate detection as product features.
+
+## 11. Future Improvements
+
+- Real-time board updates
+- More granular board and project permissions
+- GitHub and GitLab integration
+- Additional report widgets
+- Expanded automated test coverage
+- Production deployment with a managed database
+
+## 12. Project Status
+
+The project was tested from a fresh clone using the setup steps above. Backend dependencies, frontend dependencies, database migrations, and the production frontend build completed successfully.
+
+The application runs locally using Laravel's development server.
