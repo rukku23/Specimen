@@ -7,16 +7,20 @@ A Trello- and Jira-style Kanban bug tracker built with **Laravel 9** (Sanctum be
 ## 1. Setup
 
 ### Prerequisites
+
 - **PHP** `^8.0.2` with `pdo_sqlite`, `openssl`, `mbstring`, `fileinfo`, `tokenizer`, `xml`, `ctype`, `json` (verified on PHP `8.0.30`)
 - **Composer** 2.x
 - **Node.js** 18+ / 20+ and **npm**
+- **Git**
 
 ### Fresh-Clone Installation
 
+Run the following commands in PowerShell:
+
 ```powershell
 # 1. Clone and enter the project
-git clone <repository-url>
-cd "Kanban bug tracker"
+git clone https://github.com/rukku23/specimen.git
+cd specimen
 
 # 2. Install PHP and JS dependencies
 composer install
@@ -26,23 +30,44 @@ npm ci
 Copy-Item .env.example .env
 php artisan key:generate
 
-# 4. Create SQLite database and run migrations
-New-Item -ItemType File -Path database\database.sqlite -Force
+# 4. Create the SQLite database and run migrations
+New-Item -ItemType File -Path database\database.sqlite
 php artisan migrate
+
+# 5. Build the frontend
+npm run build
 ```
 
-*(On macOS/Linux, use `cp .env.example .env` and `touch database/database.sqlite`.)*
+If PHP is not on your PATH and you use XAMPP, replace `php` in the Artisan commands with `& "C:\xampp\php\php.exe"`.
+
+On macOS/Linux, use `cp .env.example .env` and `touch database/database.sqlite` for the environment and database files.
 
 ### Running the App
 
-```powershell
-# Development (two terminals)
-php artisan serve
-npm run dev
+**Option 1: Run the built app**
 
-# Production build
-npm run build
+After completing the installation steps:
+
+```powershell
 php artisan serve
+```
+
+Open the local URL shown in the terminal. Register an account to start using the app.
+
+**Option 2: Run in development mode**
+
+Open two terminals in the project folder.
+
+Terminal 1:
+
+```powershell
+php artisan serve
+```
+
+Terminal 2:
+
+```powershell
+npm run dev
 ```
 
 ### Tests
@@ -62,8 +87,15 @@ Configure SMTP credentials in `.env` (placeholders are in `.env.example`, with `
 
 ```powershell
 php artisan queue:work --tries=3
+```
+
+```powershell
 php artisan schedule:work
-# Or trigger reminders immediately:
+```
+
+To trigger reminders immediately:
+
+```powershell
 php artisan specimen:send-reminders
 ```
 
@@ -72,6 +104,7 @@ php artisan specimen:send-reminders
 ## 2. Features
 
 ### Core Features (Brief Requirements)
+
 - **Authentication:** Register, log in (case-insensitive email, rate-limited at 10/min), and log out (revokes current Sanctum bearer token).
 - **Boards:** Create, list, view, rename, and delete user-owned boards.
 - **Columns:** Add, rename, reorder (0-based), and delete columns with cascade card deletion.
@@ -80,8 +113,9 @@ php artisan specimen:send-reminders
 - **Vue UI:** Side-by-side columns and cards, drag-and-drop plus a keyboard-accessible Move dialog, inline validation, and error banners/toasts.
 
 ### Optional Extras Implemented
+
 - **Issue Keys, Types, Priorities & Detail Drawer:** Auto-generated per-board keys (`SP-1`, etc.), types (`Bug`, `Task`, `Feature`, `Story`, `Epic`, `Subtask`), priorities, due/start dates, parent links, and an editable side drawer (`WorkItemDetailDrawer.vue`).
-- **Status-Based Board View & Tab Icons:** Status view (`To Do`, `In Progress`, `In Review`, `Done` backed by `columns.status_key`) with an **Unassigned** section for cards in custom columns, plus a toggle to the **Columns** view.
+- **Status-Based Board View & Tab Icons:** Status view (`To Do`, `In Progress`, `In Review`, `Done`) backed by `columns.status_key` with an **Unassigned** section for cards in custom columns, plus a toggle to the **Columns** view.
 - **Activity History, Summary, Work Table, Timeline, Reports & Forms:** Transactional `activity_logs`, `is_done`/`resolved_at` completion tracking, ECharts reports with CSV export (formula-injection escaped), intake forms, and saved filters.
 - **Local AI Helpers & Reminders:** Owner-scoped TF-IDF + cosine similarity duplicate detection (`POST /api/ai/duplicates`), rule-based triage (`POST /api/ai/triage`), board-aware `Ask AI` (`POST /api/ai/ask`), and queued due-soon/overdue email reminders (`specimen:send-reminders`).
 
@@ -129,7 +163,10 @@ All routes are prefixed with `/api` and return JSON (`JsonResource::withoutWrapp
 AI assistance was used to scaffold and iterate on the Laravel API, Vue components, ECharts reports, and test suites. Every generated file was reviewed against the API contract and verified with PHPUnit and Vite builds.
 
 **Real bug caught and fixed in `WorkItemDetailDrawer.vue`:**
-When changing a card's status in the details drawer and clicking **Save changes**, `saveChanges()` initially called `await store.updateCard(...)` before `await store.setCardStatus(...)`. Because `updateCard()` silently reloaded the board and updated `props.card`, the `watch(() => props.card, ...)` handler fired immediately and ran `syncFromCard(c)`, resetting `selectedStatusKey.value` back to the card's old column status before `setCardStatus()` could run. Fixed by capturing `targetStatusKey` and `statusChanged` before `updateCard()`, guarding the watcher with `if (!saving.value || c?.id !== oldC?.id)`, and calling `syncFromCard(props.card)` after both requests finish.
+
+When changing a card's status in the details drawer and clicking **Save changes**, `saveChanges()` initially called `await store.updateCard(...)` before `await store.setCardStatus(...)`. Because `updateCard()` silently reloaded the board and updated `props.card`, the `watch(() => props.card, ...)` handler fired immediately and ran `syncFromCard(c)`, resetting `selectedStatusKey.value` back to the card's old column status before `setCardStatus()` could run.
+
+Fixed by capturing `targetStatusKey` and `statusChanged` before `updateCard()`, guarding the watcher with `if (!saving.value || c?.id !== oldC?.id)`, and calling `syncFromCard(props.card)` after both requests finish.
 
 ---
 
