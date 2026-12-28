@@ -22,6 +22,7 @@ class StoreBoardRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'min:1', 'max:100'],
+            'with_default_columns' => ['sometimes', 'boolean'],
         ];
     }
 }

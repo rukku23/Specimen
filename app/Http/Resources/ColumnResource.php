@@ -14,6 +14,7 @@ class ColumnResource extends JsonResource
             'name' => $this->name,
             'position' => $this->position,
             'is_done' => (bool) ($this->is_done ?? false),
+            'status_key' => $this->status_key,
             'cards' => CardResource::collection($this->whenLoaded('cards')),
         ];
     }

@@ -144,7 +144,34 @@ async function handleDeleteSpace() {
                         class="space-tab"
                         :class="{ 'space-tab-active': route.name === tab.name }"
                     >
-                        {{ tab.label }}
+                        <svg v-if="tab.name === 'space-summary'" class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" />
+                            <path d="M12 8v4l2.5 2.5" />
+                        </svg>
+                        <svg v-else-if="tab.name === 'space-work'" class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M8 6h13M8 12h13M8 18h13" />
+                            <path d="M3 6h.01M3 12h.01M3 18h.01" />
+                        </svg>
+                        <svg v-else-if="tab.name === 'space-board'" class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="4" width="5" height="16" rx="1" />
+                            <rect x="9.5" y="4" width="5" height="11" rx="1" />
+                            <rect x="16" y="4" width="5" height="14" rx="1" />
+                        </svg>
+                        <svg v-else-if="tab.name === 'space-development'" class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="16 18 22 12 16 6" />
+                            <polyline points="8 6 2 12 8 18" />
+                        </svg>
+                        <svg v-else-if="tab.name === 'space-forms'" class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="4" y="3" width="16" height="18" rx="2" />
+                            <path d="M8 8h8M8 12h8M8 16h4" />
+                        </svg>
+                        <svg v-else-if="tab.name === 'space-timeline'" class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M3 6h10M7 12h12M11 18h10" />
+                        </svg>
+                        <svg v-else-if="tab.name === 'space-reports'" class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+                        </svg>
+                        <span>{{ tab.label }}</span>
                     </RouterLink>
                 </nav>
             </header>
@@ -255,14 +282,23 @@ async function handleDeleteSpace() {
 }
 
 .space-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     padding: 0.55rem 0.75rem;
+    white-space: nowrap;
     text-decoration: none;
     font-size: var(--text-sm);
     font-weight: 600;
     color: var(--ink-secondary);
     border-bottom: 2px solid transparent;
-    white-space: nowrap;
     transition: color var(--transition), border-color var(--transition);
+}
+
+.tab-icon {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
 }
 
 .space-tab:hover {

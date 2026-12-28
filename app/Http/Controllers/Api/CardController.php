@@ -7,10 +7,14 @@ use App\Http\Requests\MoveCardRequest;
 use App\Http\Requests\StoreCardRequest;
 use App\Http\Requests\UpdateCardRequest;
 use App\Http\Resources\CardResource;
+use App\Models\Board;
 use App\Models\Card;
 use App\Models\Column;
 use App\Services\ActivityLogger;
 use App\Services\CardOrdering;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class CardController extends Controller
@@ -88,6 +92,11 @@ class CardController extends Controller
             $validated['completed_at'] = $card->completed_at ?? now();
         }
 
+        if (array_key_exists('due_date', $changes)) {
+            $validated['due_soon_reminded_at'] = null;
+            $validated['last_overdue_reminded_at'] = null;
+        }
+
         $card->update($validated);
 
         $cardKey = $card->issue_key ?? ('SP-'.$card->id);
@@ -126,6 +135,63 @@ class CardController extends Controller
             (int) $validated['position'],
             $request->user()
         );
+
+        return new CardResource($card->loadMissing('column'));
+    }
+
+    public function setStatus(Request $request, Card $card)
+    {
+        $validated = $request->validate([
+            'status_key' => ['required', 'string', Rule::in(array_keys(Column::STANDARD_STATUSES))],
+            'position' => ['sometimes', 'nullable', 'integer', 'min:0'],
+        ]);
+
+        $statusKey = $validated['status_key'];
+        $hasExplicitPosition = array_key_exists('position', $validated) && $validated['position'] !== null;
+        $requestedPosition = $hasExplicitPosition ? (int) $validated['position'] : null;
+
+        $card = DB::transaction(function () use ($request, $card, $statusKey, $hasExplicitPosition, $requestedPosition) {
+            $card = Card::with('column')->findOrFail($card->id);
+            $board = Board::whereKey($card->column->board_id)->lockForUpdate()->firstOrFail();
+
+            $targetColumn = Column::where('board_id', $board->id)
+                ->where('status_key', $statusKey)
+                ->first();
+
+            if (! $targetColumn) {
+                $maxPos = (int) (Column::where('board_id', $board->id)->max('position') ?? -1);
+                $meta = Column::STANDARD_STATUSES[$statusKey];
+
+                $targetColumn = new Column([
+                    'name' => $meta['label'],
+                    'position' => $maxPos + 1,
+                    'is_done' => $meta['is_done'],
+                    'status_key' => $statusKey,
+                ]);
+                $targetColumn->board_id = $board->id;
+                $targetColumn->save();
+            }
+
+            // Unchanged status and no explicit reorder position -> no-op (no move, no history)
+            if ($card->column_id === $targetColumn->id && ! $hasExplicitPosition) {
+                return $card->loadMissing('column');
+            }
+
+            $existingCount = Card::where('column_id', $targetColumn->id)
+                ->where('id', '!=', $card->id)
+                ->count();
+
+            $position = $hasExplicitPosition
+                ? min($requestedPosition, $existingCount)
+                : $existingCount;
+
+            return $this->ordering->move(
+                $card,
+                $targetColumn->id,
+                $position,
+                $request->user()
+            )->loadMissing('column');
+        }, 3);
 
         return new CardResource($card);
     }

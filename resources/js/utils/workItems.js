@@ -1,6 +1,20 @@
 export const WORK_TYPES = ['Bug', 'Task', 'Feature', 'Story'];
 export const WORK_PRIORITIES = ['Critical', 'High', 'Medium', 'Low'];
 
+export const STANDARD_STATUSES = [
+    { key: 'todo', label: 'To Do', accent: '#565C73' },
+    { key: 'in_progress', label: 'In Progress', accent: '#2B579A' },
+    { key: 'in_review', label: 'In Review', accent: '#5B4BB7' },
+    { key: 'done', label: 'Done', accent: '#0F6B63' },
+];
+
+export const STATUS_LABELS = {
+    todo: 'To Do',
+    in_progress: 'In Progress',
+    in_review: 'In Review',
+    done: 'Done',
+};
+
 export const TYPE_META = {
     Bug: { label: 'Bug', color: '#A8323F', bg: '#FBE8E5', chart: '#D96C5F', symbol: '●' },
     Task: { label: 'Task', color: '#2B579A', bg: '#E6EEFA', chart: '#3D6FBF', symbol: '✓' },

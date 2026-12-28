@@ -78,7 +78,7 @@ export const useBoardsStore = defineStore('boards', () => {
     async function createBoard(name) {
         const created = await apiRequest('/boards', {
             method: 'POST',
-            body: { name },
+            body: { name, with_default_columns: true },
         });
         boards.value.unshift(created);
         previews.value[created.id] = { status: 'ready', columns: [] };

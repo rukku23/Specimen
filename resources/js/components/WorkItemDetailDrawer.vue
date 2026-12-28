@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { apiRequest } from '../api/client';
 import { useBoardStore } from '../stores/board';
 import {
+    STANDARD_STATUSES,
     WORK_PRIORITIES,
     WORK_TYPES,
     formatRelativeTime,
@@ -26,7 +27,15 @@ const reporterName = ref('');
 const startDate = ref('');
 const dueDate = ref('');
 const parentId = ref('');
-const selectedColumnId = ref(null);
+const selectedStatusKey = ref('');
+
+const currentColumn = computed(() =>
+    (store.board?.columns || []).find((col) => col.id === props.card.column_id) || null
+);
+
+const currentStatusKey = computed(() => currentColumn.value?.status_key || '');
+
+const isUnassigned = computed(() => !currentStatusKey.value);
 
 const saving = ref(false);
 const error = ref('');
@@ -59,7 +68,8 @@ function syncFromCard(c) {
     startDate.value = c.start_date || '';
     dueDate.value = c.due_date || '';
     parentId.value = c.parent_id ? String(c.parent_id) : '';
-    selectedColumnId.value = c.column_id;
+    const col = (store.board?.columns || []).find((item) => item.id === c.column_id);
+    selectedStatusKey.value = col?.status_key || '';
     confirmingDelete.value = false;
 }
 
@@ -77,9 +87,11 @@ async function fetchActivity() {
 
 watch(
     () => props.card,
-    (c) => {
-        syncFromCard(c);
-        fetchActivity();
+    (c, oldC) => {
+        if (!saving.value || c?.id !== oldC?.id) {
+            syncFromCard(c);
+            fetchActivity();
+        }
     },
     { immediate: true }
 );
@@ -94,7 +106,12 @@ async function saveChanges() {
         return;
     }
 
+    const targetStatusKey = selectedStatusKey.value;
+    const previousStatusKey = currentStatusKey.value;
+    const statusChanged = Boolean(targetStatusKey && targetStatusKey !== previousStatusKey);
+
     saving.value = true;
+    let fieldsSaved = false;
     try {
         await store.updateCard(props.card.id, {
             title: title.value,
@@ -108,16 +125,21 @@ async function saveChanges() {
             due_date: dueDate.value || null,
             parent_id: parentId.value ? Number(parentId.value) : null,
         });
+        fieldsSaved = true;
 
-        if (selectedColumnId.value && selectedColumnId.value !== props.card.column_id) {
-            const targetCol = store.board.columns.find((col) => col.id === selectedColumnId.value);
-            const targetPos = targetCol ? targetCol.cards.length : 0;
-            await store.moveCard(props.card.id, selectedColumnId.value, targetPos);
+        if (statusChanged) {
+            await store.setCardStatus(props.card.id, targetStatusKey);
         }
 
+        syncFromCard(props.card);
         await fetchActivity();
     } catch (err) {
-        error.value = err.message || 'Failed to save changes.';
+        if (fieldsSaved) {
+            error.value = `Fields were saved, but the status change failed: ${err.message || 'Unknown error.'}`;
+            await store.loadBoard(store.board.id, { silent: true });
+        } else {
+            error.value = err.message || 'Failed to save changes.';
+        }
     } finally {
         saving.value = false;
     }
@@ -185,11 +207,19 @@ async function handleDelete() {
                 <div class="fields-grid">
                     <div class="field">
                         <label for="det-status">Status</label>
-                        <select id="det-status" v-model.number="selectedColumnId" class="input">
-                            <option v-for="col in store.board?.columns || []" :key="col.id" :value="col.id">
-                                {{ col.name }}
+                        <select id="det-status" v-model="selectedStatusKey" class="input">
+                            <option v-if="isUnassigned" value="" disabled>Unassigned</option>
+                            <option
+                                v-for="s in STANDARD_STATUSES"
+                                :key="s.key"
+                                :value="s.key"
+                            >
+                                {{ s.label }}
                             </option>
                         </select>
+                        <p v-if="isUnassigned && currentColumn" class="field-hint">
+                            Currently in column "{{ currentColumn.name }}". Select a status to move it.
+                        </p>
                     </div>
 
                     <div class="field">

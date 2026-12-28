@@ -142,6 +142,36 @@ class IntegrationController extends Controller
         ]);
     }
 
+    public function duplicates(Request $request, \App\Services\WorkItemAiService $ai)
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:200'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'exclude_card_id' => ['nullable', 'integer'],
+        ]);
+
+        return response()->json([
+            'matches' => $ai->findDuplicates(
+                $request->user(),
+                $validated['title'],
+                $validated['description'] ?? '',
+                $validated['exclude_card_id'] ?? null
+            ),
+        ]);
+    }
+
+    public function triage(Request $request, \App\Services\WorkItemAiService $ai)
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:200'],
+            'description' => ['nullable', 'string', 'max:5000'],
+        ]);
+
+        return response()->json(
+            $ai->suggestTriage($validated['title'], $validated['description'] ?? '')
+        );
+    }
+
     public function askAi(Request $request)
     {
         $validated = $request->validate([

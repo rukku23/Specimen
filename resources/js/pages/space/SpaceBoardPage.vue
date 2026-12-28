@@ -2,8 +2,9 @@
 import { computed, ref } from 'vue';
 import { useBoardStore } from '../../stores/board';
 import { useToastStore } from '../../stores/toast';
-import { WORK_PRIORITIES, WORK_TYPES } from '../../utils/workItems';
+import { STANDARD_STATUSES, WORK_PRIORITIES, WORK_TYPES } from '../../utils/workItems';
 import BoardColumn from '../../components/BoardColumn.vue';
+import CardItem from '../../components/CardItem.vue';
 import CardDialog from '../../components/CardDialog.vue';
 import MoveCardDialog from '../../components/MoveCardDialog.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
@@ -12,6 +13,10 @@ const COLUMN_ACCENTS = ['#4F46E5', '#D97706', '#0D9488', '#0284C7', '#E11D48'];
 
 const store = useBoardStore();
 const toast = useToastStore();
+
+const viewMode = ref('status'); // 'status' | 'columns'
+const unassignedOpen = ref(true);
+const dragOverStatusKey = ref(null);
 
 const searchQuery = ref('');
 const assigneeFilter = ref('');
@@ -64,6 +69,71 @@ const filteredColumns = computed(() => {
         return { ...col, cards };
     });
 });
+
+const statusLanes = computed(() => {
+    const q = searchQuery.value.trim().toLowerCase();
+    const matches = (card) => {
+        if (q) {
+            const hay = `${card.key} ${card.title} ${card.description || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+        if (assigneeFilter.value === '__unassigned__' && card.assignee_name) return false;
+        if (assigneeFilter.value && assigneeFilter.value !== '__unassigned__' && card.assignee_name !== assigneeFilter.value) return false;
+        if (typeFilter.value && card.type !== typeFilter.value) return false;
+        if (priorityFilter.value && card.priority !== priorityFilter.value) return false;
+        return true;
+    };
+
+    const cols = store.board?.columns || [];
+    return STANDARD_STATUSES.map((s) => {
+        const col = cols.find((c) => c.status_key === s.key) || null;
+        const cards = col ? col.cards.filter(matches) : [];
+        return {
+            ...s,
+            column: col,
+            cards,
+        };
+    });
+});
+
+const unassignedCards = computed(() => {
+    const q = searchQuery.value.trim().toLowerCase();
+    const cols = store.board?.columns || [];
+    const list = [];
+    for (const col of cols) {
+        if (col.status_key) continue;
+        for (const card of col.cards) {
+            if (q) {
+                const hay = `${card.key} ${card.title} ${card.description || ''}`.toLowerCase();
+                if (!hay.includes(q)) continue;
+            }
+            if (assigneeFilter.value === '__unassigned__' && card.assignee_name) continue;
+            if (assigneeFilter.value && assigneeFilter.value !== '__unassigned__' && card.assignee_name !== assigneeFilter.value) continue;
+            if (typeFilter.value && card.type !== typeFilter.value) continue;
+            if (priorityFilter.value && card.priority !== priorityFilter.value) continue;
+            list.push({ ...card, _originColumn: col.name });
+        }
+    }
+    return list;
+});
+
+async function handleDropIntoStatusLane(event, statusKey) {
+    event.preventDefault();
+    dragOverStatusKey.value = null;
+    if (isFiltering.value) return;
+    const rawId = event.dataTransfer?.getData('text/plain');
+    const cardId = rawId ? Number(rawId) : draggedCardId.value;
+    draggedCardId.value = null;
+    if (!cardId) return;
+
+    const lane = statusLanes.value.find((l) => l.key === statusKey);
+    const targetPos = lane ? lane.cards.length : 0;
+    try {
+        await store.setCardStatus(cardId, statusKey, targetPos);
+    } catch {
+        // Store restores snapshot and shows error toast
+    }
+}
 
 function clearFilters() {
     searchQuery.value = '';
@@ -160,6 +230,29 @@ async function confirmDeleteCard() {
             </div>
 
             <div class="controls-right">
+                <div class="view-toggle" role="tablist" aria-label="Board view mode">
+                    <button
+                        type="button"
+                        role="tab"
+                        class="view-toggle-btn"
+                        :class="{ active: viewMode === 'status' }"
+                        :aria-selected="viewMode === 'status'"
+                        @click="viewMode = 'status'"
+                    >
+                        Status
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        class="view-toggle-btn"
+                        :class="{ active: viewMode === 'columns' }"
+                        :aria-selected="viewMode === 'columns'"
+                        @click="viewMode = 'columns'"
+                    >
+                        Columns
+                    </button>
+                </div>
+
                 <span
                     v-if="store.saveStatus !== 'idle'"
                     class="save-pill"
@@ -172,7 +265,7 @@ async function confirmDeleteCard() {
                 </span>
 
                 <button
-                    v-if="!addingColumn"
+                    v-if="viewMode === 'columns' && !addingColumn"
                     type="button"
                     class="btn btn-primary btn-sm"
                     @click="addingColumn = true"
@@ -189,7 +282,90 @@ async function confirmDeleteCard() {
             <button type="button" class="btn btn-sm" @click="clearFilters">Clear filters</button>
         </div>
 
-        <div v-if="store.board.columns.length === 0 && !addingColumn" class="board-empty-card">
+        <!-- STATUS VIEW (default): Unassigned section above 4 fixed lanes -->
+        <template v-if="viewMode === 'status'">
+            <section v-if="unassignedCards.length > 0" class="unassigned-section" aria-label="Unassigned cards">
+                <button
+                    type="button"
+                    class="unassigned-header"
+                    :aria-expanded="unassignedOpen"
+                    @click="unassignedOpen = !unassignedOpen"
+                >
+                    <span class="unassigned-title">
+                        Unassigned
+                        <span class="lane-count">{{ unassignedCards.length }}</span>
+                    </span>
+                    <span class="unassigned-hint">
+                        Cards in custom columns — drag into a status lane or open to assign.
+                    </span>
+                    <span class="unassigned-chevron">{{ unassignedOpen ? '▾' : '▸' }}</span>
+                </button>
+
+                <div v-if="unassignedOpen" class="unassigned-grid">
+                    <div
+                        v-for="card in unassignedCards"
+                        :key="card.id"
+                        class="unassigned-card-wrap"
+                    >
+                        <div class="origin-col-tag">From: {{ card._originColumn }}</div>
+                        <CardItem
+                            :card="card"
+                            :draggable="!isFiltering && !store.saving"
+                            :is-dragging="draggedCardId === card.id"
+                            :disabled="store.saving"
+                            @open="store.openCardDetail(card.id)"
+                            @edit="store.openCardDetail(card.id)"
+                            @move="cardToMove = card"
+                            @delete="cardToDelete = card"
+                            @drag-start="draggedCardId = card.id"
+                            @drag-end="draggedCardId = null"
+                        />
+                    </div>
+                </div>
+            </section>
+
+            <div class="status-lanes-viewport">
+                <section
+                    v-for="lane in statusLanes"
+                    :key="lane.key"
+                    class="status-lane"
+                    :class="{ 'status-lane-dragover': dragOverStatusKey === lane.key }"
+                    :aria-label="`${lane.label} (${lane.cards.length})`"
+                    @dragover.prevent="!isFiltering && (dragOverStatusKey = lane.key)"
+                    @dragleave="dragOverStatusKey = null"
+                    @drop="handleDropIntoStatusLane($event, lane.key)"
+                >
+                    <header class="status-lane-head" :style="{ borderTopColor: lane.accent }">
+                        <h2 class="status-lane-title">{{ lane.label }}</h2>
+                        <span class="lane-count">{{ lane.cards.length }}</span>
+                    </header>
+
+                    <div class="status-lane-body">
+                        <p v-if="lane.cards.length === 0" class="lane-empty">
+                            No items
+                        </p>
+                        <CardItem
+                            v-for="card in lane.cards"
+                            :key="card.id"
+                            :card="card"
+                            :draggable="!isFiltering && !store.saving"
+                            :is-dragging="draggedCardId === card.id"
+                            :disabled="store.saving"
+                            @open="store.openCardDetail(card.id)"
+                            @edit="store.openCardDetail(card.id)"
+                            @move="cardToMove = card"
+                            @delete="cardToDelete = card"
+                            @drag-start="draggedCardId = card.id"
+                            @drag-end="draggedCardId = null"
+                        />
+                    </div>
+                </section>
+            </div>
+        </template>
+
+        <!-- COLUMNS VIEW: existing column management preserved -->
+        <template v-else>
+            <div v-if="store.board.columns.length === 0 && !addingColumn" class="board-empty-card">
             <h2>No columns yet</h2>
             <p>Add your first column (for example: To do, In Progress, Done) to start organizing work.</p>
             <button type="button" class="btn btn-primary" @click="addingColumn = true">
@@ -247,6 +423,7 @@ async function confirmDeleteCard() {
                 </form>
             </div>
         </div>
+        </template>
 
         <CardDialog
             v-if="cardDialogState"
@@ -415,5 +592,153 @@ async function confirmDeleteCard() {
 .add-column-actions {
     display: flex;
     gap: 0.4rem;
+}
+
+.view-toggle {
+    display: inline-flex;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 2px;
+}
+
+.view-toggle-btn {
+    border: 0;
+    background: transparent;
+    color: var(--ink-muted);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background var(--transition), color var(--transition);
+}
+
+.view-toggle-btn.active {
+    background: var(--bg-surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-xs);
+}
+
+.unassigned-section {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 1rem;
+    overflow: hidden;
+}
+
+.unassigned-header {
+    width: 100%;
+    border: 0;
+    background: var(--amber-soft);
+    color: var(--amber);
+    padding: 0.65rem 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    cursor: pointer;
+    text-align: left;
+}
+
+.unassigned-title {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.unassigned-hint {
+    font-size: var(--text-xs);
+    color: var(--ink-muted);
+    flex: 1;
+}
+
+.unassigned-chevron {
+    font-size: 0.85rem;
+}
+
+.unassigned-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 0.65rem;
+    padding: 0.75rem;
+}
+
+.unassigned-card-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.origin-col-tag {
+    font-size: 11px;
+    color: var(--ink-muted);
+    font-weight: 500;
+}
+
+.status-lanes-viewport {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(220px, 1fr));
+    gap: 0.85rem;
+    overflow-x: auto;
+    padding-bottom: 1rem;
+    min-width: 0;
+}
+
+.status-lane {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    min-height: 260px;
+}
+
+.status-lane-dragover {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.status-lane-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem 0.75rem;
+    border-top: 3px solid var(--border-strong);
+    border-bottom: 1px solid var(--border);
+    border-radius: var(--radius) var(--radius) 0 0;
+    background: var(--bg-surface);
+}
+
+.status-lane-title {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    margin: 0;
+}
+
+.lane-count {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    color: var(--ink-muted);
+    background: var(--bg-subtle);
+    padding: 1px 7px;
+    border-radius: 999px;
+}
+
+.status-lane-body {
+    padding: 0.65rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    flex: 1;
+}
+
+.lane-empty {
+    margin: 0.5rem 0;
+    font-size: var(--text-xs);
+    color: var(--ink-muted);
+    text-align: center;
 }
 </style>

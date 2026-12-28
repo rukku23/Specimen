@@ -42,8 +42,9 @@ class CardOrdering
             $board->save();
 
             $status = $attributes['status'] ?? $column->name;
-            $completedAt = Card::isDoneStatus($status) ? now() : null;
-            $resolvedAt = ($column->is_done ?? false) ? now() : null;
+            $isDoneCol = (bool) ($column->is_done ?? false);
+            $completedAt = ($isDoneCol || Card::isDoneStatus($status)) ? now() : null;
+            $resolvedAt = $isDoneCol ? now() : null;
 
             $card = new Card([
                 'title' => $attributes['title'],
@@ -159,9 +160,10 @@ class CardOrdering
             $card->position = $position;
 
             if ($sourceColumnId !== $targetColumnId) {
+                $targetIsDone = (bool) ($targetColumn->is_done ?? false);
                 $card->status = $targetColumn->name;
-                $card->completed_at = Card::isDoneStatus($targetColumn->name) ? ($card->completed_at ?? now()) : null;
-                $card->resolved_at = ($targetColumn->is_done ?? false) ? ($card->resolved_at ?? now()) : null;
+                $card->completed_at = ($targetIsDone || Card::isDoneStatus($targetColumn->name)) ? ($card->completed_at ?? now()) : null;
+                $card->resolved_at = $targetIsDone ? ($card->resolved_at ?? now()) : null;
             }
 
             $card->save();

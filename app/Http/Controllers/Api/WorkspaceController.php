@@ -127,6 +127,22 @@ class WorkspaceController extends Controller
         ]);
     }
 
+    public function updateNotificationPreferences(Request $request)
+    {
+        $validated = $request->validate([
+            'email_updates_enabled' => ['sometimes', 'boolean'],
+            'email_reminders_enabled' => ['sometimes', 'boolean'],
+        ]);
+
+        $user = $request->user();
+        $user->forceFill($validated)->save();
+
+        return response()->json([
+            'email_updates_enabled' => (bool) ($user->email_updates_enabled ?? true),
+            'email_reminders_enabled' => (bool) ($user->email_reminders_enabled ?? true),
+        ]);
+    }
+
     public function notifications(Request $request)
     {
         $user = $request->user();

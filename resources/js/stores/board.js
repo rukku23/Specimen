@@ -295,6 +295,35 @@ export const useBoardStore = defineStore('board', () => {
         }
     }
 
+    async function setCardStatus(cardId, statusKey, position = null) {
+        if (!board.value || saving.value) return;
+
+        const snapshot = JSON.parse(JSON.stringify(board.value));
+        const body = { status_key: statusKey };
+        if (position !== null && position !== undefined) {
+            body.position = position;
+        }
+
+        saving.value = true;
+        saveStatus.value = 'saving';
+        error.value = '';
+        try {
+            await apiRequest(`/cards/${cardId}/status`, {
+                method: 'POST',
+                body,
+            });
+            await loadBoard(board.value.id, { silent: true });
+            saveStatus.value = 'saved';
+        } catch (err) {
+            board.value = snapshot;
+            saveStatus.value = 'error';
+            useToastStore().error(err.message || 'Could not update status. Restored previous view.');
+            throw err;
+        } finally {
+            saving.value = false;
+        }
+    }
+
     return {
         board,
         allCards,
@@ -318,5 +347,6 @@ export const useBoardStore = defineStore('board', () => {
         updateCard,
         deleteCard,
         moveCard,
+        setCardStatus,
     };
 });

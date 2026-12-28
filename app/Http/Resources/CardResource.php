@@ -17,6 +17,7 @@ class CardResource extends JsonResource
             'type' => $this->type ?? 'Bug',
             'priority' => $this->priority ?? 'Medium',
             'status' => $this->status,
+            'status_key' => $this->whenLoaded('column', fn () => $this->column?->status_key),
             'resolution' => $this->resolution,
             'assignee_name' => $this->assignee_name,
             'reporter_name' => $this->reporter_name,

@@ -53,6 +53,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/cards/{card}/move', [CardController::class, 'move'])
         ->whereNumber('card')
         ->middleware('can:move,card');
+    Route::post('/cards/{card}/status', [CardController::class, 'setStatus'])
+        ->whereNumber('card')
+        ->middleware('can:move,card');
 
     // Workspace navigation, search, notifications, and space views
     Route::get('/overview', [WorkspaceController::class, 'overview']);
@@ -103,4 +106,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/integrations/{provider}', [IntegrationController::class, 'destroy']);
 
     Route::post('/ai/ask', [IntegrationController::class, 'askAi']);
+    Route::post('/ai/duplicates', [IntegrationController::class, 'duplicates']);
+    Route::post('/ai/triage', [IntegrationController::class, 'triage']);
+    Route::put('/user/notification-preferences', [WorkspaceController::class, 'updateNotificationPreferences']);
 });
