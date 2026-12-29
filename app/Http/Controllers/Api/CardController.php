@@ -65,6 +65,19 @@ class CardController extends Controller
                     'parent_id' => ['Parent work item must belong to the same board.'],
                 ]);
             }
+
+            $visited = [$card->id];
+            $cursorId = (int) $validated['parent_id'];
+            while ($cursorId !== null) {
+                if (in_array($cursorId, $visited, true)) {
+                    throw ValidationException::withMessages([
+                        'parent_id' => ['Parent relationship cannot form a cycle.'],
+                    ]);
+                }
+                $visited[] = $cursorId;
+                $nextParent = Card::whereKey($cursorId)->value('parent_id');
+                $cursorId = $nextParent !== null ? (int) $nextParent : null;
+            }
         }
 
         $tracked = [
