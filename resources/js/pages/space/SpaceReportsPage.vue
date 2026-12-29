@@ -348,21 +348,20 @@ watch([dateRange, typeFilter, priorityFilter, assigneeFilter], fetchReports);
 
                 <!-- Cycle / Lead Time -->
                 <div v-else-if="w.id === 'cycle'" class="metric-detail">
-                    <template v-if="report.cycle_time_hours !== null">
-                        <div class="kpi-row">
-                            <div class="kpi-tile">
-                                <div class="kpi-num">{{ report.cycle_time_hours }}h</div>
-                                <div class="kpi-lbl">Cycle time</div>
+                    <div class="kpi-row">
+                        <div class="kpi-tile">
+                            <div class="kpi-num">
+                                {{ report.cycle_time_hours !== null ? `${report.cycle_time_hours}h` : 'Not enough data' }}
                             </div>
-                            <div class="kpi-tile">
-                                <div class="kpi-num">{{ report.lead_time_hours }}h</div>
-                                <div class="kpi-lbl">Lead time</div>
-                            </div>
+                            <div class="kpi-lbl">Cycle time</div>
                         </div>
-                    </template>
-                    <p v-else class="no-data">
-                        No data available. Move at least one item to a Done/Completed column to calculate cycle and lead time.
-                    </p>
+                        <div class="kpi-tile">
+                            <div class="kpi-num">
+                                {{ report.lead_time_hours !== null ? `${report.lead_time_hours}h` : 'Not enough data' }}
+                            </div>
+                            <div class="kpi-lbl">Lead time</div>
+                        </div>
+                    </div>
                     <p class="definition-note">{{ report.cycle_time_definition }}</p>
                 </div>
 

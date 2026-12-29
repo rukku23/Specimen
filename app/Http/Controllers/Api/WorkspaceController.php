@@ -315,11 +315,36 @@ class WorkspaceController extends Controller
         });
 
         $now = now();
-        $completedItems = $filtered->filter(fn ($c) => $c->completed_at !== null);
+        $completedItems = $filtered->filter(fn ($c) => $c->completed_at !== null || $c->resolved_at !== null);
 
-        $cycleTimes = $completedItems->map(function ($c) {
-            return max(0, $c->created_at->diffInMinutes($c->completed_at) / 60);
+        $leadTimes = $completedItems->map(function ($c) {
+            $doneAt = $c->resolved_at ?? $c->completed_at;
+            return max(0, $c->created_at->diffInMinutes($doneAt) / 60);
         });
+        $avgLeadHours = $leadTimes->count() > 0 ? round($leadTimes->avg(), 1) : null;
+
+        $firstColName = $board->columns->first()?->name;
+        $firstMovesOut = collect();
+        if ($firstColName !== null && $completedItems->isNotEmpty()) {
+            $firstMovesOut = ActivityLog::where('board_id', $board->id)
+                ->whereIn('card_id', $completedItems->pluck('id'))
+                ->where('action', 'moved')
+                ->where('old_value', $firstColName)
+                ->orderBy('created_at')
+                ->orderBy('id')
+                ->get()
+                ->groupBy('card_id')
+                ->map(fn ($logs) => $logs->first());
+        }
+
+        $cycleTimes = $completedItems->map(function ($c) use ($firstMovesOut) {
+            $moveLog = $firstMovesOut->get($c->id);
+            if (! $moveLog || ! $moveLog->created_at) {
+                return null;
+            }
+            $doneAt = $c->resolved_at ?? $c->completed_at;
+            return max(0, $moveLog->created_at->diffInMinutes($doneAt) / 60);
+        })->filter(fn ($v) => $v !== null);
 
         $avgCycleHours = $cycleTimes->count() > 0 ? round($cycleTimes->avg(), 1) : null;
 
@@ -370,8 +395,8 @@ class WorkspaceController extends Controller
             'reopened_count' => $reopenedLogs->count(),
             'open_bugs_count' => $openBugs,
             'cycle_time_hours' => $avgCycleHours,
-            'lead_time_hours' => $avgCycleHours,
-            'cycle_time_definition' => 'Average hours from work item creation to completion timestamp (completed items only).',
+            'lead_time_hours' => $avgLeadHours,
+            'cycle_time_definition' => 'Lead time: creation to completion. Cycle time: first move out of the first column to completion (from activity history).',
             'by_status' => $board->columns->map(fn ($col) => [
                 'name' => $col->name,
                 'count' => $filtered->where('column_id', $col->id)->count(),
