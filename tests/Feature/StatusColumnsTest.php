@@ -53,7 +53,7 @@ class StatusColumnsTest extends TestCase
         $other = User::factory()->create();
         Sanctum::actingAs($owner);
 
-        $boardId = $this->postJson('/api/boards', ['name' => 'Status Board'])->assertCreated()->json('id');
+        $boardId = $this->postJson('/api/boards', ['name' => 'Status Board', 'with_default_columns' => true])->assertCreated()->json('id');
         $customColId = $this->postJson("/api/boards/{$boardId}/columns", ['name' => 'Custom'])->assertCreated()->json('id');
 
         $cardId = $this->postJson("/api/columns/{$customColId}/cards", ['title' => 'Triage item'])

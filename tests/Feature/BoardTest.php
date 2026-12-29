@@ -70,31 +70,19 @@ class BoardTest extends TestCase
         $this->getJson('/api/boards/99999')->assertStatus(404);
     }
 
-    public function test_with_default_columns_creates_three_columns_and_omitting_creates_empty_board(): void
+    public function test_with_default_columns_creates_four_columns_when_true_and_empty_when_omitted_or_false(): void
     {
         $user = User::factory()->create();
         Sanctum::actingAs($user);
 
-        // Omitted -> creates 3 default columns
-        $omittedId = $this->postJson('/api/boards', ['name' => 'Omitted Default Board'])
+        // Omitted -> creates empty board
+        $omittedId = $this->postJson('/api/boards', ['name' => 'Omitted Board'])
             ->assertCreated()
             ->json('id');
 
         $this->getJson("/api/boards/{$omittedId}")
             ->assertOk()
-            ->assertJsonCount(4, 'columns')
-            ->assertJsonPath('columns.0.name', 'To Do')
-            ->assertJsonPath('columns.0.status_key', 'todo')
-            ->assertJsonPath('columns.0.is_done', false)
-            ->assertJsonPath('columns.1.name', 'In Progress')
-            ->assertJsonPath('columns.1.status_key', 'in_progress')
-            ->assertJsonPath('columns.1.is_done', false)
-            ->assertJsonPath('columns.2.name', 'In Review')
-            ->assertJsonPath('columns.2.status_key', 'in_review')
-            ->assertJsonPath('columns.2.is_done', false)
-            ->assertJsonPath('columns.3.name', 'Done')
-            ->assertJsonPath('columns.3.status_key', 'done')
-            ->assertJsonPath('columns.3.is_done', true);
+            ->assertJsonCount(0, 'columns');
 
         // Explicit false -> creates empty board
         $emptyId = $this->postJson('/api/boards', [
@@ -118,7 +106,19 @@ class BoardTest extends TestCase
 
         $this->getJson("/api/boards/{$defaultId}")
             ->assertOk()
-            ->assertJsonCount(4, 'columns');
+            ->assertJsonCount(4, 'columns')
+            ->assertJsonPath('columns.0.name', 'To Do')
+            ->assertJsonPath('columns.0.status_key', 'todo')
+            ->assertJsonPath('columns.0.is_done', false)
+            ->assertJsonPath('columns.1.name', 'In Progress')
+            ->assertJsonPath('columns.1.status_key', 'in_progress')
+            ->assertJsonPath('columns.1.is_done', false)
+            ->assertJsonPath('columns.2.name', 'In Review')
+            ->assertJsonPath('columns.2.status_key', 'in_review')
+            ->assertJsonPath('columns.2.is_done', false)
+            ->assertJsonPath('columns.3.name', 'Done')
+            ->assertJsonPath('columns.3.status_key', 'done')
+            ->assertJsonPath('columns.3.is_done', true);
 
         // Invalid non-boolean -> 422
         $this->postJson('/api/boards', [

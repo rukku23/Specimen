@@ -102,7 +102,7 @@ class DefaultColumnsAndBackfillTest extends TestCase
         $user = User::factory()->create();
         Sanctum::actingAs($user);
 
-        $boardId = $this->postJson('/api/boards', ['name' => 'Workflow'])->assertCreated()->json('id');
+        $boardId = $this->postJson('/api/boards', ['name' => 'Workflow', 'with_default_columns' => true])->assertCreated()->json('id');
         $board = $this->getJson("/api/boards/{$boardId}")->assertOk();
 
         $todoId = $board->json('columns.0.id');
@@ -137,7 +137,7 @@ class DefaultColumnsAndBackfillTest extends TestCase
         $user = User::factory()->create();
         Sanctum::actingAs($user);
 
-        $boardId = $this->postJson('/api/boards', ['name' => 'Status Flow'])->assertCreated()->json('id');
+        $boardId = $this->postJson('/api/boards', ['name' => 'Status Flow', 'with_default_columns' => true])->assertCreated()->json('id');
         $customColId = $this->postJson("/api/boards/{$boardId}/columns", ['name' => 'Backlog'])
             ->assertCreated()
             ->json('id');

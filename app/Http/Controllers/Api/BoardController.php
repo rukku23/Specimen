@@ -22,9 +22,7 @@ class BoardController extends Controller
     public function store(StoreBoardRequest $request)
     {
         $validated = $request->validated();
-        $withDefaults = array_key_exists('with_default_columns', $validated)
-            ? (bool) $validated['with_default_columns']
-            : true;
+        $withDefaults = (bool) ($validated['with_default_columns'] ?? false);
 
         $board = DB::transaction(function () use ($request, $validated, $withDefaults) {
             $board = $request->user()->boards()->create([
