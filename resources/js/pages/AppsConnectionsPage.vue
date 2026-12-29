@@ -44,10 +44,9 @@ const PROVIDER_META = {
     },
     ai_provider: {
         category: 'Ask AI',
-        name: 'AI Provider (OpenAI-compatible)',
-        desc: 'Enable the Ask AI assistant drawer using your own API key stored encrypted server-side.',
+        name: 'AI Provider (OpenAI)',
+        desc: 'Enable the Ask AI assistant drawer using your own OpenAI API key stored encrypted server-side.',
         fields: [
-            { key: 'endpoint', label: 'Chat Completions URL', placeholder: 'https://api.openai.com/v1/chat/completions' },
             { key: 'model', label: 'Model name', placeholder: 'gpt-4o-mini' },
         ],
     },

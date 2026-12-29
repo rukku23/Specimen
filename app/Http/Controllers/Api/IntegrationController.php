@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Http;
 
 class IntegrationController extends Controller
 {
+    private const OPENAI_CHAT_URL = 'https://api.openai.com/v1/chat/completions';
+
     public const PROVIDERS = [
         'github',
         'gitlab',
@@ -53,6 +55,30 @@ class IntegrationController extends Controller
             'token' => ['sometimes', 'nullable', 'string', 'max:500'],
         ]);
 
+        if (array_key_exists('config', $validated)) {
+            $rules = match ($provider) {
+                'github' => [
+                    'config.repository' => ['sometimes', 'nullable', 'string', 'max:200', 'regex:/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/'],
+                ],
+                'gitlab' => [
+                    'config.project' => ['sometimes', 'nullable', 'string', 'max:200'],
+                ],
+                'bitbucket' => [
+                    'config.repository' => ['sometimes', 'nullable', 'string', 'max:200'],
+                ],
+                'coding_agent', 'code_review', 'security' => [
+                    'config.endpoint' => ['sometimes', 'nullable', 'url', 'max:255'],
+                ],
+                'ai_provider' => [
+                    'config.model' => ['sometimes', 'nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9._:-]+$/'],
+                ],
+                default => [],
+            };
+            if ($rules !== []) {
+                $request->validate($rules);
+            }
+        }
+
         $integration = Integration::firstOrNew([
             'user_id' => $request->user()->id,
             'provider' => $provider,
@@ -61,7 +87,11 @@ class IntegrationController extends Controller
         $integration->provider = $provider;
 
         if (array_key_exists('config', $validated)) {
-            $integration->config_json = $validated['config'];
+            $config = $validated['config'];
+            if ($provider === 'ai_provider') {
+                unset($config['endpoint']);
+            }
+            $integration->config_json = $config;
         }
 
         if (array_key_exists('token', $validated) && $validated['token'] !== null && $validated['token'] !== '') {
@@ -206,7 +236,7 @@ class IntegrationController extends Controller
             }
         }
 
-        $endpoint = $ai->config_json['endpoint'] ?? 'https://api.openai.com/v1/chat/completions';
+        $endpoint = self::OPENAI_CHAT_URL;
         $model = $ai->config_json['model'] ?? 'gpt-4o-mini';
 
         try {
