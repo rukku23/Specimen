@@ -68,7 +68,7 @@ class CardController extends Controller
         }
 
         $tracked = [
-            'title', 'description', 'type', 'priority', 'status',
+            'title', 'description', 'type', 'priority',
             'resolution', 'assignee_name', 'reporter_name',
             'start_date', 'due_date', 'parent_id',
         ];
@@ -86,10 +86,6 @@ class CardController extends Controller
             if ((string) ($old ?? '') !== (string) ($new ?? '')) {
                 $changes[$field] = [$old, $new];
             }
-        }
-
-        if (array_key_exists('resolution', $validated) && in_array(strtolower((string) $validated['resolution']), ['done', 'fixed', 'closed'], true)) {
-            $validated['completed_at'] = $card->completed_at ?? now();
         }
 
         if (array_key_exists('due_date', $changes)) {

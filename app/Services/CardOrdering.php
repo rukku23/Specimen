@@ -41,9 +41,9 @@ class CardOrdering
             $board->next_item_number = $number + 1;
             $board->save();
 
-            $status = $attributes['status'] ?? $column->name;
+            $status = $column->name;
             $isDoneCol = (bool) ($column->is_done ?? false);
-            $completedAt = ($isDoneCol || Card::isDoneStatus($status)) ? now() : null;
+            $completedAt = $isDoneCol ? now() : null;
             $resolvedAt = $isDoneCol ? now() : null;
 
             $card = new Card([
@@ -162,7 +162,7 @@ class CardOrdering
             if ($sourceColumnId !== $targetColumnId) {
                 $targetIsDone = (bool) ($targetColumn->is_done ?? false);
                 $card->status = $targetColumn->name;
-                $card->completed_at = ($targetIsDone || Card::isDoneStatus($targetColumn->name)) ? ($card->completed_at ?? now()) : null;
+                $card->completed_at = $targetIsDone ? ($card->completed_at ?? now()) : null;
                 $card->resolved_at = $targetIsDone ? ($card->resolved_at ?? now()) : null;
             }
 

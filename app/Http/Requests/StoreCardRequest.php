@@ -27,7 +27,6 @@ class StoreCardRequest extends FormRequest
             'description' => ['nullable', 'string', 'max:5000'],
             'type' => ['sometimes', 'string', Rule::in(Card::TYPES)],
             'priority' => ['sometimes', 'string', Rule::in(Card::PRIORITIES)],
-            'status' => ['sometimes', 'nullable', 'string', 'max:60'],
             'resolution' => ['sometimes', 'nullable', 'string', 'max:40'],
             'assignee_name' => ['sometimes', 'nullable', 'string', 'max:100'],
             'reporter_name' => ['sometimes', 'nullable', 'string', 'max:100'],

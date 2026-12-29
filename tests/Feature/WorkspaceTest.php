@@ -97,7 +97,7 @@ class WorkspaceTest extends TestCase
         $user = User::factory()->create();
         $board = Board::factory()->create(['user_id' => $user->id, 'name' => 'Tracker', 'key_prefix' => 'TR']);
         $todo = Column::factory()->create(['board_id' => $board->id, 'name' => 'To do', 'position' => 0]);
-        $done = Column::factory()->create(['board_id' => $board->id, 'name' => 'Done', 'position' => 1]);
+        $done = Column::factory()->create(['board_id' => $board->id, 'name' => 'Done', 'position' => 1, 'is_done' => true]);
 
         Sanctum::actingAs($user);
 
