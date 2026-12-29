@@ -7,8 +7,10 @@ use App\Http\Requests\StoreColumnRequest;
 use App\Http\Requests\UpdateColumnRequest;
 use App\Http\Resources\ColumnResource;
 use App\Models\Board;
+use App\Models\Card;
 use App\Models\Column;
 use App\Services\ColumnOrdering;
+use Illuminate\Support\Facades\DB;
 
 class ColumnController extends Controller
 {
@@ -32,17 +34,35 @@ class ColumnController extends Controller
     {
         $validated = $request->validated();
 
-        $column = $this->ordering->update(
-            $column,
-            $validated['name'] ?? null,
-            array_key_exists('position', $validated) ? (int) $validated['position'] : null
-        );
+        $column = DB::transaction(function () use ($column, $validated) {
+            $column = $this->ordering->update(
+                $column,
+                $validated['name'] ?? null,
+                array_key_exists('position', $validated) ? (int) $validated['position'] : null
+            );
 
-        if (array_key_exists('is_done', $validated)) {
-            $column->update(['is_done' => (bool) $validated['is_done']]);
-        }
+            if (array_key_exists('is_done', $validated)) {
+                $isDone = (bool) $validated['is_done'];
+                $column->update(['is_done' => $isDone]);
 
-        return new ColumnResource($column->fresh());
+                if ($isDone) {
+                    $now = now();
+                    Card::where('column_id', $column->id)
+                        ->whereNull('completed_at')
+                        ->update(['completed_at' => $now]);
+                    Card::where('column_id', $column->id)
+                        ->whereNull('resolved_at')
+                        ->update(['resolved_at' => $now]);
+                } else {
+                    Card::where('column_id', $column->id)
+                        ->update(['completed_at' => null, 'resolved_at' => null]);
+                }
+            }
+
+            return $column->fresh();
+        }, 3);
+
+        return new ColumnResource($column);
     }
 
     public function destroy(Column $column)
