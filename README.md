@@ -81,6 +81,9 @@ php artisan specimen:send-reminders
 - **Cards:** Create (title + optional description), edit, delete, move between columns, and reorder within columns with persistent 0-based positions.
 - **Isolation:** Cross-user and missing resources both return `404` JSON; unauthenticated requests return `401`.
 - **Vue UI:** Side-by-side columns and cards, drag-and-drop plus a keyboard-accessible Move dialog, inline validation, and error banners/toasts.
+- Column add, rename, reorder and delete are in the **Columns** view (toggle at the top right of the board).
+
+The optional extras I'd most like reviewed are drag and drop and automated tests. The other additions are experimental.
 
 ### Optional Extras
 - **Status-Based Board View:** 4-lane Status view (`To Do`, `In Progress`, `In Review`, `Done` backed by `columns.status_key`) with a collapsible **Unassigned** section for cards in custom columns, plus a **Columns** toggle.
@@ -178,7 +181,7 @@ All routes are under `/api` and return JSON (`JsonResource::withoutWrapping()`).
 
 ## 6. AI Use
 
-- **Tools & usage:** `Tools & usage: I used Claude, Antigravity, and ChatGPT for coding assistance, debugging, and reviewing the implementation. I integrated the OpenAI API to power the optional Ask AI feature.`
+- **Tools & usage:** I used Claude, Antigravity, and ChatGPT for coding assistance, debugging, and reviewing the implementation. I integrated the OpenAI API to power the optional Ask AI feature.
 - **Real mistake caught and fixed:** During code review, we found that `PATCH /api/cards/{id}` (and `POST /api/columns/{id}/cards`) accepted any arbitrary string for `status` (e.g. `{"status": "banana"}`) without moving the card or validating against columns, and `resolution` of `done`/`fixed`/`closed` set `completed_at` even outside a Done column. Fixed by removing `status` from `StoreCardRequest` and `UpdateCardRequest` (and `$tracked` in `CardController::update`) and making `column.is_done` the sole source of completion.
 
 ---
