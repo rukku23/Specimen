@@ -15,8 +15,8 @@ A Trello- and Jira-style Kanban bug tracker built with **Laravel 9** (Sanctum be
 
 ```powershell
 # 1. Clone and enter the project
-git clone <repository-url>
-cd "Kanban bug tracker"
+git clone --branch specimen-enhancements --single-branch https://github.com/rukku23/Specimen.git
+cd Specimen
 
 # 2. Install PHP and JS dependencies
 composer install
