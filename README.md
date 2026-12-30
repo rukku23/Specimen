@@ -40,7 +40,10 @@ npm run build
 
 ```powershell
 # Development (two terminals)
+# Terminal 1 — Laravel backend
 php artisan serve
+
+# Terminal 2 — Vue frontend
 npm run dev
 
 # Production
@@ -175,7 +178,7 @@ All routes are under `/api` and return JSON (`JsonResource::withoutWrapping()`).
 
 ## 6. AI Use
 
-- **Tools & usage:** `[FILL IN: which AI tools you used and for what parts of the project]`
+- **Tools & usage:** `Tools & usage: I used Claude, Antigravity, and ChatGPT for coding assistance, debugging, and reviewing the implementation. I integrated the OpenAI API to power the optional Ask AI feature.`
 - **Real mistake caught and fixed:** During code review, we found that `PATCH /api/cards/{id}` (and `POST /api/columns/{id}/cards`) accepted any arbitrary string for `status` (e.g. `{"status": "banana"}`) without moving the card or validating against columns, and `resolution` of `done`/`fixed`/`closed` set `completed_at` even outside a Done column. Fixed by removing `status` from `StoreCardRequest` and `UpdateCardRequest` (and `$tracked` in `CardController::update`) and making `column.is_done` the sole source of completion.
 
 ---
